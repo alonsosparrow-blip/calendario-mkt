@@ -28,12 +28,13 @@ const json = (data, status = 200) =>
 // ---------- Autenticación ----------
 function admins() {
   return (process.env.ADMIN_USERS || "")
-    .split(",")
-    .map((s) => s.trim())
+    .replace(/^["'\s]+|["'\s]+$/g, "")          // quita comillas o espacios al inicio/fin
+    .split(/[,;\n]+/)                              // acepta coma, punto y coma o saltos de línea
+    .map((s) => s.trim().replace(/^["']+|["']+$/g, ""))
     .filter(Boolean)
     .map((s) => {
-      const i = s.indexOf(":");
-      return { usuario: s.slice(0, i).trim().toLowerCase(), clave: s.slice(i + 1).trim() };
+      const i = s.search(/[:=]/);                  // acepta usuario:clave o usuario=clave
+      return i < 0 ? {} : { usuario: s.slice(0, i).trim().toLowerCase(), clave: s.slice(i + 1).trim() };
     })
     .filter((a) => a.usuario && a.clave);
 }
@@ -137,8 +138,16 @@ export default async (req) => {
     if (recurso === "login" && req.method === "POST") {
       const { usuario = "", clave = "" } = await req.json().catch(() => ({}));
       const u = String(usuario).trim().toLowerCase();
-      const ok = admins().find((a) => a.usuario === u && safeEq(a.clave, clave));
-      if (!ok) return json({ error: "Usuario o clave incorrectos" }, 401);
+      const lista = admins();
+      if (!lista.length) {
+        return json({ error: "Aún no hay administradores activos en Netlify. Revisa la variable ADMIN_USERS y vuelve a publicar (Deploys → Trigger deploy)." }, 401);
+      }
+      const ok = lista.find((a) => a.usuario === u && safeEq(a.clave, String(clave).trim()));
+      if (!ok) {
+        const existe = lista.some((a) => a.usuario === u);
+        console.log(`Login fallido: usuario "${u}" ${existe ? "existe pero la clave no coincide" : "no está en ADMIN_USERS"}. Usuarios configurados: ${lista.map((a) => a.usuario).join(", ")}`);
+        return json({ error: existe ? "La clave no coincide para ese usuario" : "Ese usuario no está en la lista de administradores" }, 401);
+      }
       return json({ token: crearToken(u), usuario: u });
     }
 
