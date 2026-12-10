@@ -17,6 +17,7 @@ import seed from "../data/seed.mjs";
 const STORE = "calendario-marketing";
 const KEY = "eventos-2027";
 const CATEGORIAS = ["cartelera", "comunidades", "promociones", "efemerides", "proyectos"];
+const TAMANOS = ["", "pequeno", "mediano", "grande"];
 const SESSION_HOURS = 12;
 
 const json = (data, status = 200) =>
@@ -123,6 +124,11 @@ function validar(body, parcial = false) {
     const mes = e.inicio ? Number(e.inicio.slice(5, 7)) : Number(body.mes);
     if (!(mes >= 1 && mes <= 12)) return { error: "Mes no válido" };
     e.mes = mes;
+  }
+  if (!parcial || "tamano" in body) {
+    const t = String(body.tamano || "");
+    if (!TAMANOS.includes(t)) return { error: "Tamaño no válido" };
+    e.tamano = t;
   }
   if (!parcial || "notas" in body) e.notas = String(body.notas || "").slice(0, 500);
   return { evento: e };
