@@ -99,6 +99,18 @@ main{padding:28px 0 60px}
 .tag{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:rgba(255,255,255,.2);padding:3px 8px;border-radius:999px}
 .fecha{font-size:11.5px;font-weight:700;background:#fff;color:var(--c);padding:3px 8px;border-radius:999px}
 .fecha.tbd{background:rgba(255,255,255,.2);color:#fff;font-weight:400}
+.card.con-cint{padding-top:0}
+.cint{margin:0 -12px 2px;padding:5px 12px 4px;border-radius:11px 11px 0 0;font-family:"Kuunari","Arial Narrow",sans-serif;font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;line-height:1;display:flex;align-items:center;gap:8px}
+.cint i{flex:1;height:7px;opacity:.35;background:repeating-linear-gradient(45deg,currentColor 0 4px,transparent 4px 8px)}
+.t-grande{background:#FFEC00;color:#041E42}
+.t-mediano{background:#fff;color:#041E42}
+.t-pequeno{background:rgba(4,30,66,.45);color:#fff}
+.mini{display:inline-block;font-family:"Kuunari","Arial Narrow",sans-serif;font-size:11px;letter-spacing:.04em;padding:1px 4px;border-radius:3px;margin-right:4px;vertical-align:1px}
+.tams{display:flex;gap:6px;align-items:center;flex-wrap:wrap;order:10;flex:0 0 100%}
+.tams .lbl{font-size:12px;font-weight:700;color:var(--suave);text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
+.tchip{border:0;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;background:#fff;box-shadow:inset 0 0 0 1px var(--linea);display:flex;align-items:center;gap:6px}
+.tchip .sw{width:14px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(4,30,66,.25)}
+.tchip.on{background:var(--azul);color:#fff;box-shadow:none}
 .card .nota{font-size:12px;font-weight:400;opacity:.9}
 .admin .card{cursor:grab}
 .card.dragging{opacity:.4}
@@ -199,6 +211,7 @@ footer{color:var(--suave);font-size:12px;text-align:center;padding:0 0 30px}
 <div class="toolbar">
   <div class="wrap">
     <div class="chips" id="filtros"></div>
+    <div class="tams" id="ftam"></div>
     <div class="search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Buscar tema…" aria-label="Buscar">
@@ -244,10 +257,11 @@ const CATS={
   efemerides:{nombre:"Efemérides",color:"var(--efemerides)"},
   proyectos:{nombre:"Proyectos",color:"var(--proyectos)"},
 };
+const TAMS={grande:{nombre:"Grande",cls:"t-grande",sw:"#FFEC00"},mediano:{nombre:"Mediano",cls:"t-mediano",sw:"#fff"},pequeno:{nombre:"Pequeño",cls:"t-pequeno",sw:"rgba(4,30,66,.45)"}};
 const POLL_MS=15000, LS_DEMO="cp-cal27-demo", LS_SES="cp-cal27-sesion";
 
 const st={eventos:[],version:0,vista:"anio",mes:new Date().getFullYear()===2027?new Date().getMonth()+1:1,
-  filtros:new Set(Object.keys(CATS)),q:"",sesion:null,demo:false,ultimo:null};
+  filtros:new Set(Object.keys(CATS)),tam:"todos",q:"",sesion:null,demo:false,ultimo:null};
 try{st.sesion=JSON.parse(localStorage.getItem(LS_SES)||"null")}catch{}
 
 const $=s=>document.querySelector(s);
@@ -313,13 +327,15 @@ function pintarSync(){
 /* ---------- Render ---------- */
 function visibles(){
   const q=st.q.trim().toLowerCase();
-  return st.eventos.filter(e=>st.filtros.has(e.categoria)&&(!q||(e.titulo+" "+(e.notas||"")).toLowerCase().includes(q)));
+  return st.eventos.filter(e=>st.filtros.has(e.categoria)&&(st.tam==="todos"||(e.tamano||"")===st.tam)&&(!q||(e.titulo+" "+(e.notas||"")).toLowerCase().includes(q)));
 }
 const orden=(a,b)=>(a.inicio||"9")<(b.inicio||"9")?-1:(a.inicio||"9")>(b.inicio||"9")?1:Object.keys(CATS).indexOf(a.categoria)-Object.keys(CATS).indexOf(b.categoria);
 
 function cardHTML(e){
   const c=CATS[e.categoria];
-  return `<div class="card" style="--c:${c.color}" data-id="${e.id}" ${esAdmin()?'draggable="true"':""}>
+  const t=TAMS[e.tamano];
+  return `<div class="card ${t?"con-cint":""}" style="--c:${c.color}" data-id="${e.id}" ${esAdmin()?'draggable="true"':""}>
+    ${t?`<div class="cint ${t.cls}">${t.nombre}<i></i></div>`:""}
     <span>${esc(e.titulo)}</span>
     <div class="meta"><span class="tag">${c.nombre}</span>${e.inicio?`<span class="fecha" style="--c:${c.color}">${rango(e)}</span>`:`<span class="fecha tbd">Fecha por definir</span>`}</div>
     ${e.notas?`<div class="nota">${esc(e.notas)}</div>`:""}
@@ -330,6 +346,13 @@ function renderFiltros(){
   const cnt={};st.eventos.forEach(e=>cnt[e.categoria]=(cnt[e.categoria]||0)+1);
   $("#filtros").innerHTML=Object.entries(CATS).map(([k,c])=>
     `<button class="chip ${st.filtros.has(k)?"on":""}" style="--c:${c.color}" data-cat="${k}"><span class="dot"></span>${c.nombre}<span class="n">${cnt[k]||0}</span></button>`).join("");
+}
+
+function renderTam(){
+  const cnt={};st.eventos.forEach(e=>{const k=e.tamano||"";cnt[k]=(cnt[k]||0)+1});
+  const ops=[["todos","Todos",null],...Object.entries(TAMS).map(([k,t])=>[k,t.nombre,t.sw]),["","Sin cintillo",null]];
+  $("#ftam").innerHTML=`<span class="lbl">Tamaño</span>`+ops.map(([k,n,sw])=>
+    `<button class="tchip ${st.tam===k?"on":""}" data-tam="${k}">${sw?`<span class="sw" style="background:${sw}"></span>`:""}${n}${k!=="todos"?` <span style="font-weight:400;opacity:.7">${cnt[k]||0}</span>`:""}</button>`).join("");
 }
 
 function renderAnio(){
@@ -363,7 +386,7 @@ function renderMes(){
     const iso=`2027-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
     const hoyItems=fechados.filter(e=>e.inicio<=iso&&(e.fin||e.inicio)>=iso).sort(orden);
     cells+=`<div class="day ${esHoy(d)?"hoy":""}" data-dia="${iso}"><span class="num">${d}</span>${hoyItems.map(e=>
-      `<div class="pill ${e.inicio!==iso&&d!==1&&(i%7)!==0?"cont":""}" style="--c:${CATS[e.categoria].color}" data-id="${e.id}" title="${esc(e.titulo)}">${esc(e.titulo)}</div>`).join("")}</div>`;
+      `<div class="pill ${e.inicio!==iso&&d!==1&&(i%7)!==0?"cont":""}" style="--c:${CATS[e.categoria].color}" data-id="${e.id}" title="${esc(e.titulo)}${TAMS[e.tamano]?" · "+TAMS[e.tamano].nombre:""}">${TAMS[e.tamano]?`<span class="mini ${TAMS[e.tamano].cls}">${TAMS[e.tamano].nombre[0]}</span>`:""}${esc(e.titulo)}</div>`).join("")}</div>`;
   }
   const sinFecha=ev.filter(e=>e.mes===m&&!e.inicio).sort(orden);
   $("#app").innerHTML=`
@@ -385,7 +408,7 @@ function render(){
   $("#adminbar").hidden=!esAdmin();
   $("#btnAdmin").hidden=esAdmin();
   $("#adminuser").textContent=st.sesion?"· "+st.sesion.usuario:(st.demo?"· vista previa":"");
-  renderFiltros();
+  renderFiltros();renderTam();
   st.vista==="anio"?renderAnio():renderMes();
 }
 
@@ -401,6 +424,7 @@ function verTema(e){
   $("#temaTitulo").textContent=e.titulo;
   $("#temaBody").innerHTML=`<div class="view-meta">
     <div><span class="chip on" style="--c:${c.color};display:inline-flex;cursor:default"><span class="dot"></span>${c.nombre}</span></div>
+    ${TAMS[e.tamano]?`<div><div class="k">Tamaño</div><span class="cint ${TAMS[e.tamano].cls}" style="display:inline-flex;margin:0;border-radius:6px;padding:5px 10px">${TAMS[e.tamano].nombre}</span></div>`:""}
     <div><div class="k">Mes</div>${MESES[e.mes-1]}</div>
     <div><div class="k">Fecha</div>${rango(e)||"Por definir"}</div>
     ${e.notas?`<div><div class="k">Notas</div>${esc(e.notas)}</div>`:""}
@@ -411,12 +435,13 @@ function verTema(e){
 
 function editarTema(e,mesDefault){
   const nuevo=!e;
-  e=e||{titulo:"",categoria:"cartelera",mes:mesDefault||st.mes,inicio:"",fin:"",notas:""};
-  let cat=e.categoria;
+  e=e||{titulo:"",categoria:"cartelera",tamano:"",mes:mesDefault||st.mes,inicio:"",fin:"",notas:""};
+  let cat=e.categoria, tam=e.tamano||"";
   $("#temaTitulo").textContent=nuevo?"Nuevo tema":"Editar tema";
   $("#temaBody").innerHTML=`<form id="fTema" style="display:contents">
     <label>Título<input class="inp" name="titulo" value="${esc(e.titulo)}" maxlength="120" required placeholder="Ej. Estreno Avengers: Secret Wars"></label>
     <label>Categoría<div class="cats">${Object.entries(CATS).map(([k,c])=>`<button type="button" class="chip ${k===cat?"on":""}" style="--c:${c.color}" data-pick="${k}"><span class="dot"></span>${c.nombre}</button>`).join("")}</div></label>
+    <label>Cintillo (tamaño)<div class="cats">${[["","Sin cintillo",null],...Object.entries(TAMS).map(([k,t])=>[k,t.nombre,t.sw])].map(([k,n,sw])=>`<button type="button" class="tchip ${k===tam?"on":""}" data-tpick="${k}">${sw?`<span class="sw" style="background:${sw}"></span>`:""}${n}</button>`).join("")}</div></label>
     <label>Mes<select class="inp" name="mes">${MESES.map((n,i)=>`<option value="${i+1}" ${i+1===e.mes?"selected":""}>${n}</option>`).join("")}</select></label>
     <div class="row2">
       <label>Fecha inicio<input class="inp" type="date" name="inicio" min="2027-01-01" max="2027-12-31" value="${e.inicio||""}"></label>
@@ -431,6 +456,7 @@ function editarTema(e,mesDefault){
     </div></form>`;
   const f=$("#fTema"), err=$("#temaErr");
   f.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{cat=b.dataset.pick;f.querySelectorAll("[data-pick]").forEach(x=>x.classList.toggle("on",x===b))});
+  f.querySelectorAll("[data-tpick]").forEach(b=>b.onclick=()=>{tam=b.dataset.tpick;f.querySelectorAll("[data-tpick]").forEach(x=>x.classList.toggle("on",x===b))});
   f.querySelector("[data-close2]").onclick=()=>cerrar("#ovTema");
   f.inicio.onchange=()=>{if(f.inicio.value){f.mes.value=+f.inicio.value.slice(5,7);if(!f.fin.value||f.fin.value<f.inicio.value)f.fin.value=""}};
   const btnB=$("#btnBorrar");
@@ -441,7 +467,7 @@ function editarTema(e,mesDefault){
   };
   f.onsubmit=async ev=>{
     ev.preventDefault();err.classList.remove("show");
-    const data={titulo:f.titulo.value.trim(),categoria:cat,mes:+f.mes.value,inicio:f.inicio.value,fin:f.fin.value,notas:f.notas.value.trim()};
+    const data={titulo:f.titulo.value.trim(),categoria:cat,tamano:tam,mes:+f.mes.value,inicio:f.inicio.value,fin:f.fin.value,notas:f.notas.value.trim()};
     if(data.fin&&!data.inicio){err.textContent="Si pones fecha de fin, agrega también la de inicio.";err.classList.add("show");return}
     if(data.fin&&data.fin<data.inicio){err.textContent="La fecha de fin no puede ser anterior al inicio.";err.classList.add("show");return}
     if(data.inicio)data.mes=+data.inicio.slice(5,7);
@@ -469,6 +495,7 @@ $("#filtros").onclick=ev=>{
   else{st.filtros.has(k)?st.filtros.delete(k):st.filtros.add(k);if(!st.filtros.size)st.filtros=new Set(Object.keys(CATS))}
   render();
 };
+$("#ftam").onclick=ev=>{const b=ev.target.closest("[data-tam]");if(!b)return;st.tam=b.dataset.tam;render()};
 $("#q").oninput=e=>{st.q=e.target.value;render()};
 function setVista(v){st.vista=v;document.querySelectorAll("[data-vista]").forEach(b=>b.classList.toggle("on",b.dataset.vista===v));render();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll("[data-vista]").forEach(b=>b.onclick=()=>setVista(b.dataset.vista));
@@ -502,8 +529,8 @@ function salir(vencida){st.sesion=null;st.demoAdmin=false;localStorage.removeIte
 $("#btnSalir").onclick=()=>salir();
 $("#btnNuevo").onclick=()=>editarTema(null,st.vista==="mes"?st.mes:1);
 $("#btnCsv").onclick=()=>{
-  const rows=[["Mes","Título","Categoría","Inicio","Fin","Notas","Editado por","Editado en"]];
-  [...st.eventos].sort((a,b)=>a.mes-b.mes||orden(a,b)).forEach(e=>rows.push([MESES[e.mes-1],e.titulo,CATS[e.categoria].nombre,e.inicio,e.fin,e.notas,e.editadoPor||"",e.editadoEn||""]));
+  const rows=[["Mes","Título","Categoría","Tamaño","Inicio","Fin","Notas","Editado por","Editado en"]];
+  [...st.eventos].sort((a,b)=>a.mes-b.mes||orden(a,b)).forEach(e=>rows.push([MESES[e.mes-1],e.titulo,CATS[e.categoria].nombre,TAMS[e.tamano]?.nombre||"",e.inicio,e.fin,e.notas,e.editadoPor||"",e.editadoEn||""]));
   const csv="﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
   const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([csv],{type:"text/csv"})),download:"calendario-marketing-2027.csv"});a.click();
 };
